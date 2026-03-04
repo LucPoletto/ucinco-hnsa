@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UCINCO - Calculadora Neonatal</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #40E0D0; /* Verde Turquesa padrão */
+            --text-color: #333;
+            --box-bg: rgba(255, 255, 255, 0.9);
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.5s ease;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            background-color: var(--box-bg);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 900px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        h1, h2, h3 { color: #2c3e50; text-align: center; }
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            background-color: #fff;
+        }
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        .col { flex: 1; min-width: 200px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 0.9em; }
+        input, select {
+            width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;
+        }
+        button {
+            background-color: #2c3e50; color: white; border: none; padding: 10px 20px;
+            border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        button:hover { background-color: #1a252f; }
+        .msg-auto { font-size: 0.85em; color: #d35400; font-weight: bold; margin-top: 5px; display: block; }
+        textarea {
+            width: 100%; height: 100px; padding: 10px; border: 1px solid #ccc; border-radius: 5px;
+            font-family: monospace; resize: vertical; box-sizing: border-box;
+        }
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 15px; }
+        footer { text-align: center; margin-top: 20px; font-weight: bold; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+    <h1 style="color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">UCINCO (programa-teste)</h1>
+
+    <div class="container" id="app-content">
+        <div class="section">
+            <h2>1. Dados Gerais e Evolução</h2>
+            <div class="row">
+                <div class="col">
+                    <label>Sexo do Bebê:</label>
+                    <select id="sexo" onchange="mudarTema()">
+                        <option value="nenhum">Selecione...</option>
+                        <option value="m">Masculino</option>
+                        <option value="f">Feminino</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label>Evolução:</label>
+                    <select id="tipoEvolucao" onchange="calcularResumo()">
+                        <option value="Diurna">Diurna</option>
+                        <option value="Noturna">Noturna</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label>Data da Evolução (Hoje):</label>
+                    <input type="date" id="dataEvolucao" onchange="calcularDiasDeVida()">
+                </div>
+                <div class="col">
+                    <label>Período de Avaliação (horas):</label>
+                    <select id="periodoHoras" onchange="calcularResumo()">
+                        <script>
+                            for(let i=1; i<=24; i++) document.write(`<option value="${i}" ${i==24?'selected':''}>${i}h</option>`);
+                        </script>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col">
+                    <label>Data de Nascimento (Opcional):</label>
+                    <input type="date" id="dataNascimento" onchange="calcularDiasDeVida()">
+                    <span id="msgDiasVida" class="msg-auto"></span>
+                </div>
+                <div class="col">
+                    <label>IG ao Nascer (Semanas):</label>
+                    <input type="number" id="igSemanas" min="20" max="42" oninput="calcularIGC()">
+                </div>
+                <div class="col">
+                    <label>IG ao Nascer (Dias):</label>
+                    <input type="number" id="igDias" min="0" max="6" oninput="calcularIGC()">
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. IGC e Sinais Vitais (Opcionais)</h2>
+            <div class="row">
+                <div class="col">
+                    <label>IGC (Semanas):</label>
+                    <input type="text" id="igcSemanas" readonly placeholder="Auto">
+                </div>
+                <div class="col">
+                    <label>IGC (Dias):</label>
+                    <input type="text" id="igcDias" readonly placeholder="Auto">
+                </div>
+            </div>
+            <div class="row">
+                <div class="col">
+                    <label>Incluir Sinais Vitais?</label>
+                    <select id="incluirSV" onchange="toggleSV(); calcularResumo()">
+                        <option value="sim">Sim</option>
+                        <option value="nao">Não</option>
+                    </select>
+                </div>
+            </div>
+            <div id="blocoSV">
+                <div class="row">
+                    <div class="col"><label>FC (bpm):</label><input type="number" id="fcMin" placeholder="Mín" oninput="calcularResumo()"><input type="number" id="fcMax" placeholder="Máx" style="margin-top:5px;" oninput="calcularResumo()"></div>
+                    <div class="col"><label>FR (irpm):</label><input type="number" id="frMin" placeholder="Mín" oninput="calcularResumo()"><input type="number" id="frMax" placeholder="Máx" style="margin-top:5px;" oninput="calcularResumo()"></div>
+                    <div class="col"><label>Tax (°C):</label><input type="number" step="0.1" id="taxMin" placeholder="Mín" oninput="calcularResumo()"><input type="number" step="0.1" id="taxMax" placeholder="Máx" style="margin-top:5px;" oninput="calcularResumo()"></div>
+                    <div class="col"><label>SatO2 (%):</label><input type="number" id="satMin" placeholder="Mín" oninput="calcularResumo()"><input type="number" id="satMax" placeholder="Máx" style="margin-top:5px;" oninput="calcularResumo()"></div>
+                    <div class="col"><label>DXT (mg/dL):</label><input type="number" id="dxtMin" placeholder="Mín" oninput="calcularResumo()"><input type="number" id="dxtMax" placeholder="Máx" style="margin-top:5px;" oninput="calcularResumo()"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>3. Peso (gramas)</h2>
+            <div class="row">
+                <div class="col"><label>Peso ao Nascer:</label><input type="number" id="pesoNascer" oninput="calcularResumo()"></div>
+                <div class="col"><label>Peso Dia Anterior:</label><input type="number" id="pesoAnterior" oninput="calcularPeso()"></div>
+                <div class="col">
+                    <label>Peso Atual:</label><input type="number" id="pesoAtual" oninput="calcularPeso()">
+                    <span id="msgPeso" class="msg-auto"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>4 & 5. Entradas, Diurese e Eventos (no período)</h2>
+            <div class="row">
+                <div class="col"><label>Volume Total Ingerido/Infundido (ml):</label><input type="number" step="0.1" id="volEntrada" oninput="calcularDiureseEBalanco()"></div>
+                <div class="col">
+                    <label>Diurese Total (ml):</label>
+                    <input type="number" step="0.1" id="diureseTotal" oninput="calcularDiureseEBalanco()">
+                    <span id="msgDiurese" class="msg-auto"></span>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col"><label>Episódios de Vômito/RG (opcional):</label><input type="number" id="qtdVomito" oninput="calcularResumo()"></div>
+                <div class="col"><label>Episódios de Evacuação (opcional):</label><input type="number" id="qtdEvacuacao" oninput="calcularResumo()"></div>
+            </div>
+            <div class="row">
+                <div class="col">
+                    <span id="msgBalanco" class="msg-auto" style="color:#2980b9;"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="section" id="areaResumo">
+            <h2>8. Resumo da Evolução</h2>
+            <label>Campo 1 - Dados Gerais:</label>
+            <textarea id="resumoTexto1" readonly></textarea>
+            <button onclick="copiarTexto('resumoTexto1')" style="margin-bottom: 15px;">Copiar Campo 1</button>
+
+            <label>Campo 2 - Sinais Vitais e Balanço:</label>
+            <textarea id="resumoTexto2" readonly></textarea>
+            <button onclick="copiarTexto('resumoTexto2')">Copiar Campo 2</button>
+
+            <div class="btn-group">
+                <button onclick="baixarTXT()">Baixar .TXT</button>
+                <button onclick="baixarDOC()">Baixar .DOC</button>
+                <button onclick="baixarPDF()">Baixar .PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Desenvolvido por Lucas Poletto - UFMS
+    </footer>
+
+    <script>
+        // Configura data atual ao abrir
+        document.getElementById('dataEvolucao').valueAsDate = new Date();
+
+        function mudarTema() {
+            const sexo = document.getElementById('sexo').value;
+            if (sexo === 'm') document.documentElement.style.setProperty('--bg-color', '#89CFF0'); // Azul bebê
+            else if (sexo === 'f') document.documentElement.style.setProperty('--bg-color', '#FFB6C1'); // Rosa claro
+            else document.documentElement.style.setProperty('--bg-color', '#40E0D0'); // Turquesa
+            calcularResumo();
+        }
+
+        function toggleSV() {
+            const inc = document.getElementById('incluirSV').value;
+            document.getElementById('blocoSV').style.display = (inc === 'sim') ? 'block' : 'none';
+        }
+
+        function calcularDiasDeVida() {
+            const dn = document.getElementById('dataNascimento').value;
+            const de = document.getElementById('dataEvolucao').value;
+            let dv = '';
+            if (dn && de) {
+                const diffTime = Math.abs(new Date(de) - new Date(dn));
+                dv = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                document.getElementById('msgDiasVida').innerText = `Idade: ${dv} dias de vida`;
+            } else {
+                document.getElementById('msgDiasVida').innerText = '';
+            }
+            calcularIGC(dv);
+            calcularResumo();
+        }
+
+        function calcularIGC(dv = null) {
+            const igSem = parseInt(document.getElementById('igSemanas').value) || 0;
+            const igDias = parseInt(document.getElementById('igDias').value) || 0;
+            
+            if (igSem >= 37) {
+                document.getElementById('igcSemanas').value = "termo";
+                document.getElementById('igcDias').value = "";
+            } else if (igSem > 0) {
+                if(dv === null) {
+                    const dn = document.getElementById('dataNascimento').value;
+                    const de = document.getElementById('dataEvolucao').value;
+                    if (dn && de) dv = Math.floor(Math.abs(new Date(de) - new Date(dn)) / (1000 * 60 * 60 * 24));
+                    else dv = 0;
+                }
+                let totalDias = (igSem * 7) + igDias + dv;
+                document.getElementById('igcSemanas').value = Math.floor(totalDias / 7);
+                document.getElementById('igcDias').value = totalDias % 7;
+            }
+            calcularResumo();
+        }
+
+        function calcularPeso() {
+            const pAnt = parseFloat(document.getElementById('pesoAnterior').value);
+            const pAtu = parseFloat(document.getElementById('pesoAtual').value);
+            if (pAnt && pAtu) {
+                const diff = pAtu - pAnt;
+                const perc = ((diff / pAnt) * 100).toFixed(1);
+                const sinal = diff >= 0 ? '+' : '';
+                document.getElementById('msgPeso').innerText = `Variação: ${sinal}${diff}g (${sinal}${perc}%)`;
+            } else {
+                document.getElementById('msgPeso').innerText = '';
+            }
+            calcularDiureseEBalanco();
+        }
+
+        function calcularDiureseEBalanco() {
+            const pesoAtu = parseFloat(document.getElementById('pesoAtual').value);
+            const diurese = parseFloat(document.getElementById('diureseTotal').value);
+            const volIn = parseFloat(document.getElementById('volEntrada').value);
+            const horas = parseFloat(document.getElementById('periodoHoras').value) || 24;
+
+            if (pesoAtu && pesoAtu > 0) {
+                const pesoKg = pesoAtu / 1000;
+                
+                if (diurese >= 0) {
+                    const diureseTaxa = (diurese / (pesoKg * horas)).toFixed(2);
+                    document.getElementById('msgDiurese').innerText = `Diurese: ${diureseTaxa} ml/kg/h`;
+                }
+                
+                if (volIn >= 0 && diurese >= 0) {
+                    const vi = (volIn / pesoKg).toFixed(2);
+                    const bhMl = volIn - diurese;
+                    const bhTaxa = (bhMl / pesoKg).toFixed(2);
+                    const sinalBh = bhTaxa >= 0 ? '+' : '';
+                    document.getElementById('msgBalanco').innerText = `VI: ${vi} ml/kg | BH: ${sinalBh}${bhTaxa} ml/kg`;
+                }
+            }
+            calcularResumo();
+        }
+
+        function formatData(dataStr) {
+            if(!dataStr) return "";
+            const [y, m, d] = dataStr.split('-');
+            return `${d}/${m}`;
+        }
+
+        function calcularResumo() {
+            // Coleta Variaveis
+            const evolucao = document.getElementById('tipoEvolucao').value.toLowerCase();
+            const dataEv = formatData(document.getElementById('dataEvolucao').value);
+            const horas = document.getElementById('periodoHoras').value;
+            
+            const dn = document.getElementById('dataNascimento').value;
+            const de = document.getElementById('dataEvolucao').value;
+            let dvStr = "??";
+            if (dn && de) dvStr = Math.floor(Math.abs(new Date(de) - new Date(dn)) / (1000 * 60 * 60 * 24));
+
+            const igSem = document.getElementById('igSemanas').value || "??";
+            const igDias = document.getElementById('igDias').value || "0";
+            let igcStr = "??";
+            if(document.getElementById('igcSemanas').value === "termo") igcStr = "termo";
+            else if(document.getElementById('igcSemanas').value) igcStr = `${document.getElementById('igcSemanas').value} s ${document.getElementById('igcDias').value || 0} d`;
+
+            const pNasc = document.getElementById('pesoNascer').value || "??";
+            const pAtual = document.getElementById('pesoAtual').value || "??";
+            const pAnt = document.getElementById('pesoAnterior').value;
+            let varPeso = "";
+            if(pAtual !== "??" && pAnt) {
+                const diff = pAtual - pAnt;
+                varPeso = diff >= 0 ? `(+${diff}g)` : `(${diff}g)`;
+            }
+
+            // Montagem Campo 1
+            let campo1 = `# Evolução ${evolucao} UCINCO - ${dataEv} #\n\n`;
+            campo1 += `Idade:  ${dvStr} º DV     |    IG : ${igSem} s ${igDias} d      |     IGC  :  ${igcStr}      |       PN : ${pNasc}g    |     Peso atual : ${pAtual} g  ${varPeso}`;
+            document.getElementById('resumoTexto1').value = campo1;
+
+            // Montagem Campo 2
+            let campo2 = "";
+            if (document.getElementById('incluirSV').value === 'sim') {
+                const fcMin = document.getElementById('fcMin').value || "?"; const fcMax = document.getElementById('fcMax').value || "?";
+                const frMin = document.getElementById('frMin').value || "?"; const frMax = document.getElementById('frMax').value || "?";
+                const taxMin = document.getElementById('taxMin').value || "?"; const taxMax = document.getElementById('taxMax').value || "?";
+                const satMin = document.getElementById('satMin').value || "?"; const satMax = document.getElementById('satMax').value || "?";
+                const dxtMin = document.getElementById('dxtMin').value || "?"; const dxtMax = document.getElementById('dxtMax').value || "?";
+                
+                let diureseTaxa = "?"; let viTaxa = "?"; let bhTaxa = "?"; let sinalBh = "";
+                const pKg = pAtual !== "??" ? parseFloat(pAtual)/1000 : null;
+                const diurese = parseFloat(document.getElementById('diureseTotal').value);
+                const volIn = parseFloat(document.getElementById('volEntrada').value);
+
+                if (pKg && !isNaN(diurese)) diureseTaxa = (diurese / (pKg * horas)).toFixed(2);
+                if (pKg && !isNaN(volIn)) viTaxa = (volIn / pKg).toFixed(2);
+                if (pKg && !isNaN(volIn) && !isNaN(diurese)) {
+                    const bhMl = volIn - diurese;
+                    bhTaxa = (bhMl / pKg).toFixed(2);
+                    sinalBh = bhTaxa >= 0 ? '+ ' : '';
+                }
+
+                const vomito = document.getElementById('qtdVomito').value || "0";
+                const evac = document.getElementById('qtdEvacuacao').value || "0";
+
+                campo2 = `#ULTIMAS ${horas} HRS PELA ENFERMAGEM \n`;
+                campo2 += `FC: ${fcMin}-${fcMax} BPM  |  FR: ${frMin}-${frMax}  irpm  | Tax: ${taxMin}-${taxMax}ºC  |  SatO2: ${satMin}-${satMax}%  |  Diurese: ${diureseTaxa} ml/kg/h\n`;
+                campo2 += `RG : ${vomito} x vomito  |   Evacuação : ${evac} x | DXT : ${dxtMin}-${dxtMax}mg/dl | VI: ${viTaxa} ml/kg    |  BH: ${sinalBh}${bhTaxa}  ml/kg`;
+            } else {
+                campo2 = "Sinais vitais ignorados conforme seleção.";
+            }
+            document.getElementById('resumoTexto2').value = campo2;
+        }
+
+        function copiarTexto(id) {
+            const txt = document.getElementById(id);
+            txt.select();
+            document.execCommand('copy');
+            alert('Texto copiado com sucesso!');
+        }
+
+        function baixarTXT() {
+            const txt = document.getElementById('resumoTexto1').value + "\n\n" + document.getElementById('resumoTexto2').value;
+            const blob = new Blob([txt], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'Evolucao_UCINCO.txt';
+            a.click();
+        }
+
+        function baixarDOC() {
+            const txt = document.getElementById('resumoTexto1').value.replace(/\n/g, '<br>') + "<br><br>" + document.getElementById('resumoTexto2').value.replace(/\n/g, '<br>');
+            const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body>";
+            const footer = "</body></html>";
+            const blob = new Blob([header + txt + footer], { type: 'application/msword' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'Evolucao_UCINCO.doc';
+            a.click();
+        }
+
+        function baixarPDF() {
+            const element = document.getElementById('areaResumo');
+            const opt = {
+                margin:       1,
+                filename:     'Evolucao_UCINCO.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save();
+        }
+        
+        // Inicializa estado dos sv
+        toggleSV();
+    </script>
+</body>
+</html>
